@@ -76,12 +76,16 @@ const COOKIE_HEADERS: &[&str] = &["set-cookie", "cookie"];
     name = "hhc",
     about = "Tool to inspect and analyze HTTP response headers",
     version,
-    after_help = "Examples:\n  hhc -u https://example.com\n  hhc -u https://example.com -m GET\n  hhc -u https://example.com --filter server,x-powered-by\n  hhc -u https://example.com -j headers.json\n  hhc -u https://a.com -u https://b.com"
+    after_help = "Examples:\n  hhc -u https://example.com\n  hhc -u https://example.com -m GET\n  hhc -u https://example.com --filter server,x-powered-by\n  hhc -u https://example.com -j headers.json\n  hhc -u https://a.com -u https://b.com\n  hhc -f targets.txt"
 )]
 struct Args {
     /// Target URL(s) to inspect (repeatable)
-    #[arg(short, long, action = clap::ArgAction::Append, required = true)]
+    #[arg(short, long, action = clap::ArgAction::Append, required_unless_present = "file")]
     url: Vec<String>,
+
+    /// File with one target URL per line (lines starting with '#' are ignored)
+    #[arg(short, long)]
+    file: Option<String>,
 
     /// HTTP method to use
     #[arg(short, long, default_value = "HEAD")]
@@ -154,7 +158,7 @@ struct TargetResult {
 
 /// Determine the color for a header based on its type (security, info leak, cache, cookie or other)
 fn header_color(name: &str, value: &str) -> (ColoredString, ColoredString) {
-    let lower = name.to_lowercase();
+    let lower = name.trim().to_lowercase();
     if SECURITY_HEADERS.contains(&lower.as_str()) {
         (name.green().bold(), value.green())
     } else if INFO_LEAK_HEADERS.contains(&lower.as_str()) {
@@ -165,18 +169,6 @@ fn header_color(name: &str, value: &str) -> (ColoredString, ColoredString) {
         (name.yellow().bold(), value.yellow())
     } else {
         (name.white().bold(), value.white())
-    }
-}
-
-/// Determine the color for an HTTP status code
-fn status_color(status: u16) -> ColoredString {
-    let s = status.to_string();
-    match status {
-        200..=299 => s.green().bold(),
-        300..=399 => s.cyan(),
-        400..=499 => s.yellow(),
-        500..=599 => s.red().bold(),
-        _ => s.normal(),
     }
 }
 
@@ -282,23 +274,8 @@ fn print_result(
     sort: bool,
 ) {
     println!();
-    let status_str = if result.status > 0 {
-        let text = status_text(result.status);
-        if text.is_empty() {
-            status_color(result.status)
-        } else {
-            format!("{} {}", result.status, text)
-                .as_str()
-                .to_string()
-                .normal()
-        }
-    } else {
-        "ERR".red().bold()
-    };
-
-    // Re-color the composed string
+    let text = status_text(result.status);
     let status_display = if result.status > 0 {
-        let text = status_text(result.status);
         let full = if text.is_empty() {
             result.status.to_string()
         } else {
@@ -314,7 +291,6 @@ fn print_result(
     } else {
         "ERR".red().bold()
     };
-    let _ = status_str;
 
     println!(
         "  {} {}  {}",
@@ -350,16 +326,16 @@ fn print_result(
         .max(8);
 
     println!(
-        "  {:<width$}  {}",
-        "Header".bold(),
-        "Value".bold(),
-        width = max_len
+        "  {}  {}",
+        format!("{:<width$}", "Header", width = max_len).bold(),
+        "Value".bold()
     );
     println!("  {}", "─".repeat(max_len + 62).dimmed());
 
     for h in &visible {
-        let (n, v) = header_color(&h.name, &h.value);
-        println!("  {:<width$}  {}", n, v, width = max_len);
+        let padded = format!("{:<width$}", h.name, width = max_len);
+        let (n, v) = header_color(&padded, &h.value);
+        println!("  {}  {}", n, v);
     }
 }
 
@@ -422,6 +398,63 @@ fn print_legend() {
     println!();
 }
 
+struct Analysis {
+    security_present: Vec<String>,
+    security_missing: Vec<String>,
+    info_leaking: Vec<String>,
+}
+
+fn analyze(r: &TargetResult) -> Analysis {
+    Analysis {
+        security_present: SECURITY_HEADERS
+            .iter()
+            .filter(|&&h| r.headers.iter().any(|rh| rh.name.to_lowercase() == h))
+            .map(|s| s.to_string())
+            .collect(),
+        security_missing: SECURITY_HEADERS
+            .iter()
+            .filter(|&&h| !r.headers.iter().any(|rh| rh.name.to_lowercase() == h))
+            .map(|s| s.to_string())
+            .collect(),
+        info_leaking: INFO_LEAK_HEADERS
+            .iter()
+            .filter(|&&h| r.headers.iter().any(|rh| rh.name.to_lowercase() == h))
+            .map(|s| s.to_string())
+            .collect(),
+    }
+}
+
+#[derive(Serialize)]
+struct JsonEntry {
+    url: String,
+    method: String,
+    status: u16,
+    time_ms: u128,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    headers: Vec<HeaderEntry>,
+    security_present: Vec<String>,
+    security_missing: Vec<String>,
+    info_leaking: Vec<String>,
+}
+
+impl JsonEntry {
+    fn build(r: &TargetResult) -> Self {
+        let a = analyze(r);
+        JsonEntry {
+            url: r.url.clone(),
+            method: r.method.clone(),
+            status: r.status,
+            time_ms: r.time_ms,
+            error: r.error.clone(),
+            headers: r.headers.clone(),
+            security_present: a.security_present,
+            security_missing: a.security_missing,
+            info_leaking: a.info_leaking,
+        }
+    }
+}
+
 /// Save the results to a text file at the specified path
 fn save_text(results: &[TargetResult], path: &str) -> Result<()> {
     let sep = "=".repeat(60);
@@ -441,6 +474,24 @@ fn save_text(results: &[TargetResult], path: &str) -> Result<()> {
                     h.name,
                     h.value,
                     width = max_len
+                ));
+            }
+            let a = analyze(r);
+            out.push_str(&format!(
+                "\nSecurity headers : {} / {} present\n",
+                a.security_present.len(),
+                SECURITY_HEADERS.len()
+            ));
+            if !a.security_missing.is_empty() {
+                out.push_str(&format!(
+                    "Missing          : {}\n",
+                    a.security_missing.join(", ")
+                ));
+            }
+            if !a.info_leaking.is_empty() {
+                out.push_str(&format!(
+                    "Info-leaking     : {}\n",
+                    a.info_leaking.join(", ")
                 ));
             }
         }
@@ -507,11 +558,27 @@ async fn main() -> Result<()> {
     let client = Arc::new(builder.build()?);
     let method = args.method.to_uppercase();
 
-    // Spawn one task per URL, all concurrent
-    let semaphore = Arc::new(Semaphore::new(args.url.len().max(1)));
-    let mut handles = Vec::with_capacity(args.url.len());
+    // Collect URLs from -u flags and optional -f file
+    let mut urls = args.url.clone();
+    if let Some(ref path) = args.file {
+        let content = fs::read_to_string(path)
+            .with_context(|| format!("failed to read targets file '{path}'"))?;
+        for line in content.lines() {
+            let line = line.trim();
+            if !line.is_empty() && !line.starts_with('#') {
+                urls.push(line.to_string());
+            }
+        }
+    }
+    if urls.is_empty() {
+        anyhow::bail!("no targets provided — use -u or -f");
+    }
 
-    for url in &args.url {
+    // Spawn one task per URL, all concurrent
+    let semaphore = Arc::new(Semaphore::new(urls.len()));
+    let mut handles = Vec::with_capacity(urls.len());
+
+    for url in &urls {
         let client = Arc::clone(&client);
         let sem = Arc::clone(&semaphore);
         let url = if url.starts_with("http://") || url.starts_with("https://") {
@@ -547,7 +614,8 @@ async fn main() -> Result<()> {
 
     // File outputs
     if let Some(ref path) = args.json {
-        let json = serde_json::to_string_pretty(&results)?;
+        let entries: Vec<JsonEntry> = results.iter().map(JsonEntry::build).collect();
+        let json = serde_json::to_string_pretty(&entries)?;
         fs::write(path, json).with_context(|| format!("failed to write JSON to {path}"))?;
         if !args.quiet {
             println!("  JSON saved to: {path}");
