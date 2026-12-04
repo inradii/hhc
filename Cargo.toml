@@ -1,0 +1,23 @@
+[package]
+name = "hhc"
+version = "0.4.8"
+edition = "2024"
+description = "Tool to inspect and analyze HTTP response headers"
+authors = ["Fabian Affolter <fabian@affolter-engineering.ch>"]
+license = "MIT"
+repository = "https://github.com/affolter-engineering/hhc"
+keywords = ["http", "headers", "security", "cli"]
+categories = ["command-line-utilities", "web-programming::http-client"]
+
+[[bin]]
+name = "hhc"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+colored = "3"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "socks"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
