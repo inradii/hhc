@@ -158,35 +158,40 @@ staging.example.com
 ## Output
 
 ```sh
-  HEAD https://example.com  200 OK
-  time: 42ms
+HEAD https://inradii.tech  200 OK
+Time: 140 ms
 
-  Header                         Value
-  ────────────────────────────────────────────────────────────────────
-  content-type                   text/html; charset=UTF-8
-  strict-transport-security      max-age=31536000; includeSubDomains
-  x-frame-options                SAMEORIGIN
-  x-content-type-options         nosniff
-  server                         nginx/1.24.0
-  cache-control                  max-age=3600
-  set-cookie                     session=abc123; Secure; HttpOnly
+Header                     Value
+───────────────────────────────────────────────────────────────────────────────────────
+server                     nginx
+date                       Fri, 04 Dec 2026 21:29:18 GMT
+content-type               text/html
+content-length             18548
+connection                 keep-alive
+last-modified              Fri, 06 Nov 2026 01:02:34 GMT
+etag                       "4874-65f912adcef46"
+accept-ranges              bytes
+vary                       Accept-Encoding
+strict-transport-security  max-age=63072000
 
-  ────────────────────────────────────────────────────────────────────
-  Summary
+────────────────────────────────────────────────────────────
 
-  Targets checked : 1
+Summary
 
-  → https://example.com
-    Security headers : 3 / 15 present
-    Missing          : content-security-policy, ...
-    Info-leaking     : server
 
-  Legend:
+─ https://inradii.tech
+  Security headers : 1/15 present
+  Missing          : content-security-policy, ...
+  Info-leaking     : server
+
+Legend:
   ■  security headers
   ■  info-leaking headers
   ■  cache headers
   ■  cookie headers
 ```
+
+When `-f` is used, the summary also shows `Targets checked : N` with the total count of URLs processed.
 
 ## License
 
