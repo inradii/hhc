@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 const BANNER: &str = concat!(
-    "\n  HTTP Header Checker (hhc) ",
+    "\nHTTP Header Checker (hhc) ",
     env!("CARGO_PKG_VERSION"),
     " - (c) https://affolter-engineering.ch\n"
 );
@@ -293,18 +293,18 @@ fn print_result(
     };
 
     println!(
-        "  {} {}  {}",
+        "{} {}  {}",
         result.method.bold(),
         result.url.bold(),
         status_display
     );
 
     if let Some(ref e) = result.error {
-        println!("  {}: {}", "error".red().bold(), e);
+        println!("{}: {}", "error".red().bold(), e);
         return;
     }
 
-    println!("  {} {}ms", "time:".dimmed(), result.time_ms);
+    println!("{} {} ms", "Time:".dimmed(), result.time_ms);
     println!();
 
     let mut visible = apply_filters(&result.headers, filter, exclude);
@@ -314,7 +314,7 @@ fn print_result(
     }
 
     if visible.is_empty() {
-        println!("  {}", "(no headers to display)".dimmed());
+        println!("{}", "(no headers to display)".dimmed());
         return;
     }
 
@@ -326,30 +326,32 @@ fn print_result(
         .max(8);
 
     println!(
-        "  {}  {}",
+        "{}  {}",
         format!("{:<width$}", "Header", width = max_len).bold(),
         "Value".bold()
     );
-    println!("  {}", "─".repeat(max_len + 62).dimmed());
+    println!("{}", "─".repeat(max_len + 62).dimmed());
 
     for h in &visible {
         let padded = format!("{:<width$}", h.name, width = max_len);
         let (n, v) = header_color(&padded, &h.value);
-        println!("  {}  {}", n, v);
+        println!("{}  {}", n, v);
     }
 }
 
 /// Print a summary of the results, including the number of targets checked, errors and security header coverage
-fn print_summary(results: &[TargetResult]) {
+fn print_summary(results: &[TargetResult], from_file: bool) {
     println!();
-    println!("  {}", "-".repeat(60).dimmed());
-    println!("  {}", "Summary".bold());
+    println!("{}", "─".repeat(60).dimmed());
+    println!("{}", "\nSummary".bold());
     println!();
-    println!("  Targets checked : {}", results.len().to_string().bold());
+    if from_file {
+        println!("Targets checked : {}", results.len().to_string().bold());
+    }
 
     let errors: usize = results.iter().filter(|r| r.error.is_some()).count();
     if errors > 0 {
-        println!("  Errors          : {}", errors.to_string().red().bold());
+        println!("Errors          : {}", errors.to_string().red().bold());
     }
 
     for r in results {
@@ -372,17 +374,17 @@ fn print_summary(results: &[TargetResult]) {
             .collect();
 
         println!();
-        println!("  {} {}", "->".bold(), r.url.bold());
+        println!("{} {}", "─".bold(), r.url.bold());
         println!(
-            "    Security headers : {} / {} present",
+            "  Security headers : {}/{} present",
             present_count.to_string().green().bold(),
             SECURITY_HEADERS.len()
         );
         if !missing.is_empty() {
-            println!("    Missing          : {}", missing.join(", ").yellow());
+            println!("  Missing          : {}", missing.join(", ").yellow());
         }
         if !leaking.is_empty() {
-            println!("    Info-leaking     : {}", leaking.join(", ").magenta());
+            println!("  Info-leaking     : {}", leaking.join(", ").magenta());
         }
     }
     println!();
@@ -390,7 +392,7 @@ fn print_summary(results: &[TargetResult]) {
 
 /// Print the legend for the different header types and their corresponding colors
 fn print_legend() {
-    println!("  {}", "Legend:".bold());
+    println!("{}", "Legend:".bold());
     println!("  {}  security headers", "■".green());
     println!("  {}  info-leaking headers", "■".magenta());
     println!("  {}  cache headers", "■".cyan());
@@ -478,7 +480,7 @@ fn save_text(results: &[TargetResult], path: &str) -> Result<()> {
             }
             let a = analyze(r);
             out.push_str(&format!(
-                "\nSecurity headers : {} / {} present\n",
+                "\nSecurity headers : {}/{} present\n",
                 a.security_present.len(),
                 SECURITY_HEADERS.len()
             ));
@@ -608,7 +610,7 @@ async fn main() -> Result<()> {
     }
 
     if !args.quiet {
-        print_summary(&results);
+        print_summary(&results, args.file.is_some());
         print_legend();
     }
 
