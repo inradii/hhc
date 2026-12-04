@@ -501,9 +501,18 @@ fn save_text(results: &[TargetResult], path: &str) -> Result<()> {
     fs::write(path, out).with_context(|| format!("failed to write output to {path}"))
 }
 
-/// Entry point for the application, parses arguments, builds the HTTP client and spawns tasks for each URL
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() {
+    if let Err(e) = run().await {
+        eprintln!("Error: {e}");
+        for cause in e.chain().skip(1) {
+            eprintln!("Caused by: {cause}");
+        }
+        std::process::exit(1);
+    }
+}
+
+async fn run() -> Result<()> {
     let args = Args::parse();
 
     if !args.quiet {
