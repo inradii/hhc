@@ -3,9 +3,9 @@ name = "hhc"
 version = "0.5.0"
 edition = "2024"
 description = "Tool to inspect and analyze HTTP response headers"
-authors = ["Fabian Affolter <fabian@affolter-engineering.ch>"]
+authors = ["Fabian Affolter <fabian@inradii.tech>"]
 license = "MIT"
-repository = "https://github.com/affolter-engineering/hhc"
+repository = "https://github.com/inradii/hhc"
 keywords = ["http", "headers", "security", "cli"]
 categories = ["command-line-utilities", "web-programming::http-client"]
 
