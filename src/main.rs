@@ -14,7 +14,7 @@ use tokio::sync::Semaphore;
 const BANNER: &str = concat!(
     "\nHTTP Header Checker (hhc) ",
     env!("CARGO_PKG_VERSION"),
-    " - (c) https://affolter-engineering.ch\n"
+    " - (c) inradii technologies\n"
 );
 
 /// Security-related HTTP headers to check for
