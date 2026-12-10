@@ -1,6 +1,6 @@
 [package]
 name = "hhc"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 description = "Tool to inspect and analyze HTTP response headers"
 authors = ["Fabian Affolter <fabian@inradii.tech>"]
